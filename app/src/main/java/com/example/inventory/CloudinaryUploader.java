@@ -94,12 +94,12 @@ public final class CloudinaryUploader {
                     output.write(("Content-Type: " + mimeType + "\r\n\r\n")
                             .getBytes(StandardCharsets.UTF_8));
 
-                    try (InputStream input = new BufferedInputStream(
-                            resolver.openInputStream(imageUri))) {
-                        if (input == null) {
-                            throw new IllegalStateException("Unable to read the selected image.");
-                        }
+                    InputStream rawInput = resolver.openInputStream(imageUri);
+                    if (rawInput == null) {
+                        throw new IllegalStateException("Unable to read the selected image.");
+                    }
 
+                    try (InputStream input = new BufferedInputStream(rawInput)) {
                         byte[] buffer = new byte[8192];
                         int count;
                         while ((count = input.read(buffer)) != -1) {
