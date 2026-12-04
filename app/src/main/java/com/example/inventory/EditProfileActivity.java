@@ -582,6 +582,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
         if (imageUri != null) {
             btnSaveChanges.setEnabled(false);
+            btnSave.setEnabled(false);
             CloudinaryUploader.upload(
                     this,
                     imageUri,
@@ -596,6 +597,8 @@ public class EditProfileActivity extends AppCompatActivity {
                         @Override
                         public void onError(Exception error) {
                             btnSaveChanges.setEnabled(true);
+                            btnSave.setEnabled(true);
+                            btnSave.setEnabled(true);
                             Toast.makeText(EditProfileActivity.this,
                                     "Profile image upload failed: " + error.getMessage(),
                                     Toast.LENGTH_LONG).show();
