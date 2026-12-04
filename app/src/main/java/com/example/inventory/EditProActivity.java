@@ -213,7 +213,6 @@ public class EditProActivity extends AppCompatActivity {
         CloudinaryUploader.upload(
                 this,
                 imgUri,
-                folder,
                 new CloudinaryUploader.UploadCallback() {
                     @Override
                     public void onSuccess(String secureUrl) {
