@@ -243,36 +243,54 @@ public class EditProActivity extends AppCompatActivity {
         if (name.isEmpty()) {
             productName.setError("Enter product name");
             productName.requestFocus();
+            update.setEnabled(true);
             return;
         }
 
         if (category.isEmpty()) {
             spCategory.setError("Select category");
             spCategory.requestFocus();
+            update.setEnabled(true);
             return;
         }
 
         if (costText.isEmpty()) {
             costPrice.setError("Enter cost price");
             costPrice.requestFocus();
+            update.setEnabled(true);
             return;
         }
 
         if (sellingText.isEmpty()) {
             sellingPrice.setError("Enter selling price");
             sellingPrice.requestFocus();
+            update.setEnabled(true);
             return;
         }
 
         if (quantityText.isEmpty()) {
             etStock.setError("Enter quantity");
             etStock.requestFocus();
+            update.setEnabled(true);
             return;
         }
 
-        double cost = Double.parseDouble(costText);
-        double selling = Double.parseDouble(sellingText);
-        int quantity = Integer.parseInt(quantityText);
+        double cost;
+        double selling;
+        int quantity;
+        try {
+            cost = Double.parseDouble(costText);
+            selling = Double.parseDouble(sellingText);
+            quantity = Integer.parseInt(quantityText);
+            if (cost < 0 || selling < 0 || quantity < 0) {
+                throw new NumberFormatException("Values cannot be negative.");
+            }
+        } catch (NumberFormatException error) {
+            Toast.makeText(this, "Enter valid non-negative prices and stock quantity.",
+                    Toast.LENGTH_LONG).show();
+            update.setEnabled(true);
+            return;
+        }
 
         String stockStatus;
 
