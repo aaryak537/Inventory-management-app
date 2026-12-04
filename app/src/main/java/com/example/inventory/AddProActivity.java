@@ -26,8 +26,6 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -56,9 +54,8 @@ public class AddProActivity extends AppCompatActivity {
 
     private DatabaseReference productsReference;
     private DatabaseReference categoriesReference;
-    private StorageReference productImagesReference;
 
-    private ActivityResultLauncher<Intent> imagePickerLauncher;
+    private ActivityResultLauncher<String> imagePickerLauncher;
 
     private Uri imageUri;
 
@@ -128,10 +125,6 @@ public class AddProActivity extends AppCompatActivity {
                 .getReference("Categories")
                 .child(uid);
 
-        productImagesReference = FirebaseStorage.getInstance()
-                .getReference("ProductImages")
-                .child(uid);
-
         ArrayAdapter<String> categoryAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_dropdown_item_1line,
                 new ArrayList<>(BASIC_CATEGORIES));
@@ -153,11 +146,11 @@ public class AddProActivity extends AppCompatActivity {
         initializeBasicCategories();
 
         imagePickerLauncher = registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                        imageUri = result.getData().getData();
-                        proImg.setImageURI(imageUri);
+                new ActivityResultContracts.GetContent(),
+                uri -> {
+                    if (uri != null) {
+                        imageUri = uri;
+                        proImg.setImageURI(uri);
                     }
                 }
         );
@@ -301,35 +294,28 @@ public class AddProActivity extends AppCompatActivity {
                 ""
         );
 
+        savePro.setEnabled(false);
         if (imageUri != null) {
-            StorageReference imageRef =
-                    productImagesReference.child(proId + ".jpg");
+            Toast.makeText(this, "Uploading product image...", Toast.LENGTH_SHORT).show();
+            CloudinaryUploader.upload(
+                    this,
+                    imageUri,
+                    "smart_shelf/products/" + FirebaseAuth.getInstance().getCurrentUser().getUid(),
+                    new CloudinaryUploader.UploadCallback() {
+                        @Override
+                        public void onSuccess(String secureUrl) {
+                            saveProductToDatabase(product, productName, proId, secureUrl);
+                        }
 
-            imageRef.putFile(imageUri)
-                    .addOnSuccessListener(taskSnapshot ->
-                            imageRef.getDownloadUrl()
-                                    .addOnSuccessListener(downloadUri ->
-                                            saveProductToDatabase(
-                                                    product,
-                                                    productName,
-                                                    proId,
-                                                    downloadUri.toString()
-                                            ))
-                                    .addOnFailureListener(e ->
-                                            Toast.makeText(
-                                                    this,
-                                                    "Could not get image URL: " + e.getMessage(),
-                                                    Toast.LENGTH_LONG
-                                            ).show()
-                                    )
-                    )
-                    .addOnFailureListener(e ->
-                            Toast.makeText(
-                                    this,
-                                    "Image upload failed: " + e.getMessage(),
-                                    Toast.LENGTH_LONG
-                            ).show()
-                    );
+                        @Override
+                        public void onError(Exception error) {
+                            savePro.setEnabled(true);
+                            Toast.makeText(AddProActivity.this,
+                                    "Image upload failed: " + error.getMessage(),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+            );
         } else {
             saveProductToDatabase(product, productName, proId, "");
         }
@@ -361,19 +347,18 @@ public class AddProActivity extends AppCompatActivity {
                     );
                     finish();
                 })
-                .addOnFailureListener(e ->
-                        Toast.makeText(
-                                AddProActivity.this,
-                                "Failed: " + e.getMessage(),
-                                Toast.LENGTH_LONG
-                        ).show()
-                );
+                .addOnFailureListener(e -> {
+                    savePro.setEnabled(true);
+                    Toast.makeText(
+                            AddProActivity.this,
+                            "Failed: " + e.getMessage(),
+                            Toast.LENGTH_LONG
+                    ).show();
+                });
     }
 
     private void openGallery() {
-        Intent intent = new Intent(Intent.ACTION_PICK);
-        intent.setType("image/*");
-        imagePickerLauncher.launch(intent);
+        imagePickerLauncher.launch("image/*");
     }
 
     private final TextWatcher textWatcher =
