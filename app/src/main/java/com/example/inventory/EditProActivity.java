@@ -24,8 +24,6 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 
 public class EditProActivity extends AppCompatActivity {
 
@@ -34,7 +32,7 @@ public class EditProActivity extends AppCompatActivity {
     private Button changeImg,update,btnDelete;
     private TextInputEditText productName,costPrice,sellingPrice,etStock,etDescription;
     private AutoCompleteTextView spCategory;
-    private StorageReference storageReference;
+    private Product loadedProduct;
     private DatabaseReference databaseReference;
     private Uri imgUri;
     private String imgUrl = "",proId;
@@ -99,10 +97,6 @@ public class EditProActivity extends AppCompatActivity {
             return;
         }
 
-        storageReference = FirebaseStorage.getInstance()
-                .getReference("ProductImages")
-                .child(user.getUid());
-
         databaseReference = FirebaseDatabase.getInstance()
                 .getReference("Products")
                 .child(user.getUid());
@@ -158,6 +152,8 @@ public class EditProActivity extends AppCompatActivity {
                         if (product == null)
                             return;
 
+                        loadedProduct = product;
+
                         productName.setText(product.getProductName());
 
                         costPrice.setText(String.valueOf(
@@ -208,20 +204,31 @@ public class EditProActivity extends AppCompatActivity {
             return;
         }
 
-        StorageReference imageRef = storageReference.child(
-                System.currentTimeMillis() + ".jpg");
+        update.setEnabled(false);
+        Toast.makeText(this, "Uploading product image...", Toast.LENGTH_SHORT).show();
 
-        imageRef.putFile(imgUri)
-                .addOnSuccessListener(taskSnapshot ->
-                        imageRef.getDownloadUrl()
-                                .addOnSuccessListener(uri ->
-                                        updateProduct(uri.toString())))
-                .addOnFailureListener(e ->
-                        Toast.makeText(
-                                EditProActivity.this,
-                                e.getMessage(),
-                                Toast.LENGTH_SHORT
-                        ).show());
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        String folder = "smart_shelf/products/" + (user != null ? user.getUid() : "unknown");
+
+        CloudinaryUploader.upload(
+                this,
+                imgUri,
+                folder,
+                new CloudinaryUploader.UploadCallback() {
+                    @Override
+                    public void onSuccess(String secureUrl) {
+                        updateProduct(secureUrl);
+                    }
+
+                    @Override
+                    public void onError(Exception error) {
+                        update.setEnabled(true);
+                        Toast.makeText(EditProActivity.this,
+                                "Image upload failed: " + error.getMessage(),
+                                Toast.LENGTH_LONG).show();
+                    }
+                }
+        );
     }
 
     private void updateProduct(String imageUrl) {
@@ -277,20 +284,27 @@ public class EditProActivity extends AppCompatActivity {
             stockStatus = "In Stock";
         }
 
-        Product product = new Product(
-                name,
-                category,
-                quantity,
-                "",
-                cost,
-                selling,
-                stockStatus,
-                description,
-                imageUrl
-        );
+        if (loadedProduct == null) {
+            Toast.makeText(this, "Product data is not loaded. Please try again.",
+                    Toast.LENGTH_LONG).show();
+            update.setEnabled(true);
+            return;
+        }
+
+        java.util.Map<String, Object> updates = new java.util.HashMap<>();
+        updates.put("productName", name);
+        updates.put("category", category);
+        updates.put("categoryId", category.trim().toLowerCase()
+                .replace("&", "and").replace(" ", "_").replace("/", "_"));
+        updates.put("quantity", quantity);
+        updates.put("costPrice", cost);
+        updates.put("sellingPrice", selling);
+        updates.put("stock", stockStatus);
+        updates.put("description", description);
+        updates.put("imageUrl", imageUrl);
 
         databaseReference.child(proId)
-                .setValue(product)
+                .updateChildren(updates)
                 .addOnSuccessListener(unused -> {
 
                     NotifyHelper.addNotification(EditProActivity.this,
@@ -304,10 +318,11 @@ public class EditProActivity extends AppCompatActivity {
 
                     finish();
                 })
-                .addOnFailureListener(e ->
-                        Toast.makeText(EditProActivity.this, e.getMessage(),
-                                Toast.LENGTH_SHORT
-                        ).show());
+                .addOnFailureListener(e -> {
+                    update.setEnabled(true);
+                    Toast.makeText(EditProActivity.this, e.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                });
     }
     private void deleteProduct() {
 
