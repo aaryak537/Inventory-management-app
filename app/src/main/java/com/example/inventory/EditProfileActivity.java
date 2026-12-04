@@ -25,8 +25,6 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -73,8 +71,6 @@ public class EditProfileActivity extends AppCompatActivity {
 
 
 
-    private FirebaseStorage firebaseStorage;
-    private StorageReference profileImageRef;
 
 
 
@@ -93,7 +89,6 @@ public class EditProfileActivity extends AppCompatActivity {
                                 profileImage.setImageURI(uri);
                             }
 
-                            uploadProfileImage(uri);
                         }
                     }
             );
@@ -142,18 +137,6 @@ public class EditProfileActivity extends AppCompatActivity {
                 .getReference("Products")
                 .child(uid);
 
-
-
-        firebaseStorage =
-                FirebaseStorage.getInstance();
-
-
-
-        profileImageRef =
-                firebaseStorage
-                        .getReference()
-                        .child("profile_images")
-                        .child(uid + ".jpg");
 
 
 
@@ -468,97 +451,6 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
 
-    private void uploadProfileImage(Uri uri) {
-
-        if (uri == null) {
-            return;
-        }
-
-        Toast.makeText(
-                this,
-                "Uploading profile picture...",
-                Toast.LENGTH_SHORT
-        ).show();
-
-
-
-        profileImageRef
-                .putFile(uri)
-
-                .addOnSuccessListener(
-                        taskSnapshot -> {
-
-
-
-                            profileImageRef
-                                    .getDownloadUrl()
-
-                                    .addOnSuccessListener(
-                                            downloadUri -> {
-
-                                                String imageUrl =
-                                                        downloadUri
-                                                                .toString();
-
-                                                userRef
-                                                        .child(
-                                                                "profileImageUrl"
-                                                        )
-                                                        .setValue(imageUrl)
-
-                                                        .addOnSuccessListener(
-                                                                unused -> {
-
-                                                                    Toast.makeText(
-                                                                            EditProfileActivity.this,
-                                                                            "Profile picture saved",
-                                                                            Toast.LENGTH_SHORT
-                                                                    ).show();
-                                                                }
-                                                        )
-
-                                                        .addOnFailureListener(
-                                                                e -> {
-
-                                                                    Toast.makeText(
-                                                                            EditProfileActivity.this,
-                                                                            "Failed to save image URL: "
-                                                                                    + e.getMessage(),
-                                                                            Toast.LENGTH_LONG
-                                                                    ).show();
-                                                                }
-                                                        );
-                                            }
-                                    )
-
-                                    .addOnFailureListener(
-                                            e -> {
-
-                                                Toast.makeText(
-                                                        EditProfileActivity.this,
-                                                        "Unable to get image URL",
-                                                        Toast.LENGTH_LONG
-                                                ).show();
-                                            }
-                                    );
-                        }
-                )
-
-                .addOnFailureListener(
-                        e -> {
-
-                            Toast.makeText(
-                                    EditProfileActivity.this,
-                                    "Image upload failed: "
-                                            + e.getMessage(),
-                                    Toast.LENGTH_LONG
-                            ).show();
-                        }
-                );
-    }
-
-
-
     private void saveProfile() {
 
         FirebaseUser currentUser =
@@ -688,6 +580,34 @@ public class EditProfileActivity extends AppCompatActivity {
         );
 
 
+        if (imageUri != null) {
+            btnSaveChanges.setEnabled(false);
+            CloudinaryUploader.upload(
+                    this,
+                    imageUri,
+                    "smart_shelf/profile_images/" + currentUser.getUid(),
+                    new CloudinaryUploader.UploadCallback() {
+                        @Override
+                        public void onSuccess(String secureUrl) {
+                            profileData.put("profileImageUrl", secureUrl);
+                            updateProfileInDatabase(profileData, name);
+                        }
+
+                        @Override
+                        public void onError(Exception error) {
+                            btnSaveChanges.setEnabled(true);
+                            Toast.makeText(EditProfileActivity.this,
+                                    "Profile image upload failed: " + error.getMessage(),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+            );
+        } else {
+            updateProfileInDatabase(profileData, name);
+        }
+    }
+
+    private void updateProfileInDatabase(Map<String, Object> profileData, String name) {
         userRef
                 .updateChildren(profileData)
 
@@ -708,6 +628,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
                 .addOnFailureListener(
                         e -> {
+                            btnSaveChanges.setEnabled(true);
 
                             Toast.makeText(
                                     EditProfileActivity.this,
