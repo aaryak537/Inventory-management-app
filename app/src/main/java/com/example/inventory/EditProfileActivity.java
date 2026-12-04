@@ -586,7 +586,6 @@ public class EditProfileActivity extends AppCompatActivity {
             CloudinaryUploader.upload(
                     this,
                     imageUri,
-                    "smart_shelf/profile_images/" + currentUser.getUid(),
                     new CloudinaryUploader.UploadCallback() {
                         @Override
                         public void onSuccess(String secureUrl) {
