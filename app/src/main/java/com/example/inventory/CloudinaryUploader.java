@@ -46,7 +46,6 @@ public final class CloudinaryUploader {
     public static void upload(
             Context context,
             Uri imageUri,
-            String folder,
             UploadCallback callback
     ) {
         Context appContext = context.getApplicationContext();
@@ -82,10 +81,6 @@ public final class CloudinaryUploader {
                         connection.getOutputStream())) {
 
                     writeTextPart(output, boundary, "upload_preset", UPLOAD_PRESET);
-
-                    if (folder != null && !folder.trim().isEmpty()) {
-                        writeTextPart(output, boundary, "folder", folder.trim());
-                    }
 
                     String fileName = getFileName(resolver, imageUri);
                     output.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
