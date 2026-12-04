@@ -597,7 +597,6 @@ public class EditProfileActivity extends AppCompatActivity {
                         public void onError(Exception error) {
                             btnSaveChanges.setEnabled(true);
                             btnSave.setEnabled(true);
-                            btnSave.setEnabled(true);
                             Toast.makeText(EditProfileActivity.this,
                                     "Profile image upload failed: " + error.getMessage(),
                                     Toast.LENGTH_LONG).show();
@@ -631,6 +630,7 @@ public class EditProfileActivity extends AppCompatActivity {
                 .addOnFailureListener(
                         e -> {
                             btnSaveChanges.setEnabled(true);
+                            btnSave.setEnabled(true);
 
                             Toast.makeText(
                                     EditProfileActivity.this,
